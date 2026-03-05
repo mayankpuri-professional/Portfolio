@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser-arcade-physics.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700&family=Space+Mono:wght@400;700&display=swap');
+
+        body {
+            margin: 0;
+            background: #000;
+            overflow: hidden;
+            font-family: 'Space Mono', monospace;
+        }
+
+        #hud-container {
+            position: absolute;
+            width: 100%;
+            padding: 25px;
+            box-sizing: border-box;
+            pointer-events: none;
+            z-index: 1000;
+            display: flex;
+            justify-content: space-between;
+            font-size: 24px;
+        }
+
+        #hud-left {
+            color: #0f0;
+            text-shadow: 0 0 5px #0f0;
+        }
+
+        #hud-right {
+            color: #f00;
+            font-weight: bold;
+            text-shadow: 0 0 5px #f00;
+        }
+
+        .ui-wrapper {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            pointer-events: none;
+            z-index: 9999;
+        }
+
+        .popup-box {
+            display: flex;
+            flex-direction: column;
+            background: rgba(5, 15, 5, 0.98);
+            color: #0f0;
+            border: 2px solid #0f0;
+            padding: 42px;
+            width: 864px;
+            border-radius: 4px;
+            text-align: center;
+            box-shadow: 0 0 50px rgba(0, 255, 0, 0.2);
+            backdrop-filter: blur(15px);
+            pointer-events: auto;
+            box-sizing: border-box;
+        }
+
+        #loading-screen, #portfolio-ui, #death-ui, #start-screen, #mobile-lock {
+            display: none; 
+        }
+
+        h1 {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 32px;
+            margin-bottom: 12px;
+            color: #0f0;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+        }
+
+        #sector-header {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 24px;
+            color: #0f0;
+            margin-bottom: 24px;
+            text-transform: uppercase;
+        }
+
+        .sub-header {
+            color: #888;
+            margin-bottom: 30px;
+            font-size: 15px;
+            border-bottom: 1px solid #0f0;
+            padding-bottom: 15px;
+            letter-spacing: 2px;
+        }
+
+        .terminal-text {
+            text-align: left;
+            background: #000;
+            padding: 30px;
+            border: 1px solid #050;
+            margin-bottom: 30px;
+            font-size: 18px;
+            color: #fff;
+            font-family: 'Space Mono', monospace;
+            line-height: 1.7;
+            max-height: 55vh;
+            overflow-y: auto;
+            box-sizing: border-box;
+            width: 100%;
+        }
+
+        .terminal-text a {
+            color: #0f0;
+            text-decoration: underline;
+            transition: color 0.2s;
+        }
+        .terminal-text a:hover {
+            color: #fff;
+            text-shadow: 0 0 5px #fff;
+        }
+        
+        .progress-container {
+            width: 100%;
+            background: #000;
+            border: 1px solid #0f0;
+            height: 30px;
+            margin-top: 20px;
+            position: relative;
+        }
+        
+        #progress-bar {
+            width: 0%;
+            background: #0f0;
+            height: 100%;
+            transition: width 0.1s;
+        }
+
+        .controls-box {
+            border: 1px dashed #0f0;
+            padding: 20px;
+            margin: 20px 0;
+            background: rgba(0,255,0,0.05);
+            font-size: 16px;
+        }
+
+        button {
+            background: #76ff03;
+            color: #000;
+            border: none;
+            padding: 24px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 26px;
+            font-family: 'Orbitron';
+            transition: 0.2s;
+            width: 100%;
+            letter-spacing: 4px;
+            text-transform: uppercase;
+        }
+
+        button:hover {
+            background: #fff;
+            box-shadow: 0 0 35px rgba(255,255,255,0.6);
+        }
+
+        #announcement-area {
+            top: 15%;
+            font-size: 48px;
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%);
+            display: none;
+            font-family: 'Orbitron', sans-serif;
+            text-align: center;
+            z-index: 2000;
+            font-weight: 900;
+            pointer-events: none;
+        }
+
+        #damage-flash {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(255, 0, 0, 0.3);
+            pointer-events: none;
+            z-index: 500;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div id="damage-flash"></div>
+    
+    <div id="hud-container">
+        <div id="hud-left">KILLS: <span id="kills-val">0</span> | BEST: <span id="best-val">0</span> | SECTORS: <span id="acc-val">0/5</span></div>
+        <div id="hud-right">LIVES: <span id="lives-val">3</span></div>
+    </div>
+
+    <div id="announcement-area"></div>
+
+    <div class="ui-wrapper" id="mobile-lock">
+        <div class="popup-box" style="border-color: #f00;">
+            <h1 style="color: #f00;">INCOMPATIBLE_HARDWARE</h1>
+            <div class="terminal-text" style="color: #fff; border-color: #f00;">
+                > Error: Critical peripheral missing.<br>
+                > This experience requires a <b>Mouse and Keyboard</b>.<br>
+                > Please access via a Desktop or Laptop to proceed.
+            </div>
+        </div>
+    </div>
+
+    <div class="ui-wrapper" id="loading-screen">
+        <div class="popup-box">
+            <h1>INJECTING_PAYLOAD</h1>
+            <div class="terminal-text" id="loading-log" style="font-size: 16px; height: 200px; color: #fff;">
+                > Cracking RSA-4096...<br>
+            </div>
+            <div class="progress-container"><div id="progress-bar"></div></div>
+        </div>
+    </div>
+
+    <div class="ui-wrapper" id="start-screen">
+        <div class="popup-box">
+            <h1>ACCESSING_ARCHIVE_MAYANK PURI</h1>
+            <div class="sub-header">SECURE ENCRYPTED ARCHIVE</div>
+            <div class="terminal-text">
+                > Initializing bypass protocol...<br>
+                > Warning: Active firewalls detected (Horde.exe).<br>
+                > Mission: Locate 5 data sectors and defend them until decryption is complete.<br>
+                <div class="controls-box">
+                    <b style="color: #0f0; font-family: 'Orbitron';">SYSTEM_CONTROLS:</b><br>
+                    > [W,A,S,D] : Navigation / Thrusters<br>
+                    > [MOUSE] : Aim Targeting (Auto-Fire Linked)<br>
+                    > [CHEAT] : Secret key sequences (2s window) clear threats.
+                </div>
+                > Note: Resume access only granted upon full sector clearance.
+            </div>
+            <button id="start-btn">INITIALIZE BREACH</button>
+        </div>
+    </div>
+
+    <div class="ui-wrapper" id="portfolio-ui">
+        <div class="popup-box">
+            <div id="sector-header"></div>
+            <div id="ui-content" class="terminal-text"></div>
+            <button id="resume-btn">RE-ENGAGE SYSTEM</button>
+        </div>
+    </div>
+
+    <div class="ui-wrapper" id="death-ui">
+        <div class="popup-box">
+            <h1 style="color: #f00;">CONNECTION_LOST</h1>
+            <div class="terminal-text" style="border-color: #f00;">
+                > Hardware failure detected.<br>
+                > Uplink terminated.<br>
+                > Data recovery: <span id="recovery-val">0</span>%
+            </div>
+            <button onclick="location.reload()" style="background: #f00; color: #fff;">REBOOT SYSTEM</button>
+        </div>
+    </div>
+
+    <script>
+        const isDesktop = !('ontouchstart' in window) || (window.innerWidth > 1024);
+
+        const config = {
+            type: Phaser.AUTO,
+            backgroundColor: '#020802',
+            scale: {
+                mode: Phaser.Scale.RESIZE,
+                autoCenter: Phaser.Scale.CENTER_BOTH
+            },
+            physics: {
+                default: 'arcade',
+                arcade: {
+                    gravity: { y: 0 }
+                }
+            },
+            scene: {
+                create: create,
+                update: update
+            }
+        };
+
+        let player, enemies, bullets, keys, enemyParticles, bulletTrailParticles;
+        let kills = 0, fireRate = 500, lastFired = 0, upgradeLevel = 0, gameActive = false, accessedCount = 0;
+        let canTriggerUI = true, health = 3, isInvulnerable = false, endlessModeStarted = false;
+        let zones = [], spawnEvent;
+        let cheatBuffer = "";
+        let lastKeyTime = 0;
+        
+        const CHEAT_WINDOW = 2000, CHEATS = ["WASDWASDWASD", "DADADA", "CIRCLE"];
+        const TARGET_VAL = 1000, ENEMY_SPEED = 148, HORDE_SPEED = 222, AMBUSH_COUNT = 30, ZONE_RADIUS = 85, MIN_DISTANCE = 320;
+
+        const categories = [
+            { 
+                id: "About Me", 
+                header: "> DATA_DECRYPTED_ABOUT_ME", 
+                content: `<div style="font-size:26px; text-decoration:underline; margin-bottom:10px;">ABOUT ME</div>Versatile Game Designer with 3.5 years of experience in live service and full-cycle development across diverse platforms (Google Play, itch.io).<br><br>Proven ability to lead cross-functional design teams (15–20 members), author strategic GDDs and 6–12 month roadmaps, and drive key metrics including a 3–5% retention boost.<br><br>Hands-on expertise in sound design, 3D art, UI/UX, animation, and level design.`, 
+                completed: false, 
+                hasExited: true, 
+                progress: 0, 
+                hordeSpawned: false 
+            },
+            { 
+                id: "Contact", 
+                header: "> DATA_DECRYPTED_CONTACT", 
+                content: `<div style="font-size:26px; text-decoration:underline; margin-bottom:10px;">CONTACT</div>Phone: +91 9823280533<br>Email: mayankpuri2022@gmail.com<br><br>LinkedIn:<br><a href="https://www.linkedin.com/in/mayank-puri-mp/" target="_blank">linkedin.com/in/mayank-puri-mp</a><br><br>CV:<br><a href="https://drive.google.com/file/d/1qaOmIOmVrcWr5ucpW8ipVjWAv409yRR6/view?usp=drive_link" target="_blank">View CV</a><br><br>Resume:<br><a href="https://drive.google.com/file/d/1QqgTrJKLLRXMciK8xvQmufkffelQb0vY/view?usp=drive_link" target="_blank">View Resume</a><br><br>
+                <div style="margin-top:30px; border-top:1px dashed #0f0; padding-top:20px;">
+                    <form onsubmit="handleFormSubmit(event)" style="display:flex; flex-direction:column; gap:15px; text-align:left;">
+                        <div>
+                            <label style="color:#0f0; display:block; margin-bottom:5px; font-size:14px;">> IDENTIFIER (NAME):</label>
+                            <input type="text" name="name" required style="width:100%; background:#000; border:1px solid #0f0; color:#fff; padding:10px; font-family:'Space Mono'; box-sizing:border-box;" placeholder="User">
+                        </div>
+                        <div>
+                            <label style="color:#0f0; display:block; margin-bottom:5px; font-size:14px;">> UPLINK_ADDR (EMAIL):</label>
+                            <input type="email" name="email" required style="width:100%; background:#000; border:1px solid #0f0; color:#fff; padding:10px; font-family:'Space Mono'; box-sizing:border-box;" placeholder="user@network.com">
+                        </div>
+                        <div>
+                            <label style="color:#0f0; display:block; margin-bottom:5px; font-size:14px;">> PAYLOAD (MESSAGE):</label>
+                            <textarea name="message" required style="width:100%; background:#000; border:1px solid #0f0; color:#fff; padding:10px; font-family:'Space Mono'; height:80px; box-sizing:border-box; resize:none;" placeholder="Encrypted message..."></textarea>
+                        </div>
+                        <button type="submit" id="fs-submit-btn" style="background:#0f0; color:#000; border:none; padding:12px; font-family:'Orbitron'; font-weight:bold; cursor:pointer; width:100%; letter-spacing:2px;">SEND</button>
+                        <div id="fs-status" style="color:#0f0; margin-top:10px; font-weight:bold; height:20px; text-align:center;"></div>
+                    </form>
+                </div>`, 
+                completed: false, 
+                hasExited: true, 
+                progress: 0, 
+                hordeSpawned: false 
+            },
+            { 
+                id: "Work EX", 
+                header: "> DATA_DECRYPTED_WORK_EXPERIENCE", 
+                content: `<div style="font-size:26px; text-decoration:underline; margin-bottom:10px;">WORK EXPERIENCE</div><div style="font-size:22px; font-weight:bold;">Magnimus Studios</div><div style="font-style:italic; margin-bottom:8px;">Senior Game Designer — June 2025 to December 2025</div><br>• Led the full design and development cycle for three complex mini-games within a flagship mobile title.<br>• Delivered a successful release on the Meta Horizon platform (PC/Mobile) within a 5-month timeline.<br>• Served as the sole design authority across Game Design, Level Design, and UX.<br>• Approved final assets from artists, sound designers, and engineers.<br>• Managed timelines and cross-team coordination.<br>• Drove ideation, prototyping, playtesting, and release.<br><br><div style="font-size:22px; font-weight:bold;">Playsimple</div><div style="font-style:italic; margin-bottom:8px;">Game Designer — August 2022 to September 2024</div><br>• Led feature design for a live title with a 15–20 member cross-functional team.<br>• Improved retention by 3–5% and engagement by 5%.<br>• Authored long-term roadmap and foundational GDD.<br>• Designed gameplay content, levels, and puzzles.<br>• Established and led the sound design function.<br>• Conducted player interviews and implemented Appbot reporting.<br><br><div style="font-size:22px; font-weight:bold;">Dunali Games</div><div style="font-style:italic; margin-bottom:8px;">Game Designer / Level Designer / 3D Artist / Animator — November 2021 to July 2022</div><br>• Designed and released 8–10 hyper-casual titles on Google Play.<br>• Managed concepts, pitches, and GDD documentation.<br>• Worked across level design, sound, and environment art.<br>• Contributed to proprietary IP Tale of Honor (now Rookie Tales).<br>`, 
+                completed: false, 
+                hasExited: true, 
+                progress: 0, 
+                hordeSpawned: false 
+            },
+            { 
+                id: "Projects", 
+                header: "> DATA_DECRYPTED_PROJECTS", 
+                content: `
+<div style="font-size:26px; text-decoration:underline; margin-bottom:10px;">PROJECTS</div>
+
+<div style="font-size:22px; font-weight:bold;">Sound of Silence (Unannounced)</div>
+<div style="font-style:italic;">Victr-E-Games — Present</div><br>
+<ul>
+<li>Spearheading every facet of development including ideation, game design, system and mechanic development, level and world design, and sound design.</li>
+</ul><br>
+
+<div style="font-size:22px; font-weight:bold;">Press F</div>
+<div style="font-style:italic;">Victr-E-Games — October 2022</div><br>
+<ul>
+<li>Formulated the game's initial concept and engineered core systems.</li>
+<li>Created the in-game world and designed levels for an immersive experience.</li>
+<li>Ensured execution aligned with the project vision.</li>
+</ul><br>
+
+<div style="font-size:22px; font-weight:bold;">Tale of Honor</div>
+<div style="font-style:italic;">Dunali Games — February 2022 to October 2022</div><br>
+<ul>
+<li>Designed gameplay systems including progression and turn-based combat.</li>
+<li>Created 20–30 levels ensuring cohesive gameplay.</li>
+<li>Produced 3D characters and environment art.</li>
+<li>Created and edited sound effects for stronger immersion.</li>
+</ul><br>
+
+<div style="font-size:22px; font-weight:bold;">Dvitīyam</div>
+<div style="font-style:italic;">Victr-E-Games — January 2022</div><br>
+<ul>
+<li>Designed the in-game world and gameplay levels to deliver immersive player experiences.</li>
+</ul><br>
+
+<div style="font-size:22px; font-weight:bold;">Glitchy Guy</div>
+<div style="font-style:italic;">Victr-E-Games — October 2021</div><br>
+<ul>
+<li>Created world layout, level design, and sound direction for the game.</li>
+</ul>
+`, 
+                completed: false, 
+                hasExited: true, 
+                progress: 0, 
+                hordeSpawned: false 
+            },
+            { 
+                id: "Education", 
+                header: "> DATA_DECRYPTED_EDUCATION", 
+                content: `<div style="font-size:26px; text-decoration:underline; margin-bottom:10px;">EDUCATION</div>
+
+<div style="font-size:22px; font-weight:bold;">Shri Ramdeobaba College of Engineering & Management</div>
+<div style="font-style:italic;">Bachelor of Engineering — Electronics Engineering — 2022 — CGPA 7.44</div>
+<ul style="margin-top:6px; margin-bottom:14px;">
+<li>Vice President of Robotics Club, leading a team of 20–30 members</li>
+<li>Organized workshops and campus events</li>
+<li>Mentored junior members</li>
+<li>Led robotics projects including line-following bots and throwing/catching bots</li>
+<li>Ranked Top 10 in India — ABU Robocon Stage 1</li>
+</ul>
+
+<div style="font-size:22px; font-weight:bold;">Centre Point School, Katol Road</div>
+<div style="font-style:italic; margin-bottom:12px;">Higher Secondary Education — Science — 2018 — 8.9</div>
+
+<div style="font-size:22px; font-weight:bold;">Centre Point School, Amravati Bypass</div>
+<div style="font-style:italic; margin-bottom:16px;">Secondary School Education — 2016 — 8.9</div>
+<br><br>
+<div style="font-size:26px; text-decoration:underline; margin-bottom:10px;">CERTIFICATIONS</div>
+
+<div style="font-size:22px; font-weight:bold;">Introduction to Psychology</div>
+<div style="font-style:italic; margin-bottom:12px;">Coursera — 2023</div>
+
+<div style="font-size:22px; font-weight:bold;">Game Design and Production</div>
+<div style="font-style:italic;">Gamer2Maker</div>`, 
+                completed: false, 
+                hasExited: true, 
+                progress: 0, 
+                hordeSpawned: false 
+            }
+        ];
+
+        const game = new Phaser.Game(config);
+
+        function create() {
+            const scene = this;
+
+            if (!isDesktop) {
+                document.getElementById('mobile-lock').style.display = 'flex';
+                return;
+            } else {
+                document.getElementById('loading-screen').style.display = 'flex';
+                runLoadingSequence(scene);
+            }
+
+            const savedBest = localStorage.getItem('survivor_high_score');
+            if (savedBest) {
+                document.getElementById('best-val').innerText = savedBest;
+            }
+
+            const rt = this.make.graphics({x: 0, y: 0, add: false});
+            rt.fillStyle(0x00ff00, 1);
+            rt.beginPath();
+            rt.moveTo(16, 1);
+            rt.lineTo(31, 31);
+            rt.lineTo(1, 31);
+            rt.closePath();
+            rt.fillPath();
+            rt.generateTexture('ship', 32, 32);
+
+            player = this.physics.add.sprite(window.innerWidth/2, window.innerHeight/2, 'ship');
+            player.setCollideWorldBounds(true);
+
+            enemyParticles = this.add.particles(0, 0, 'pixel', {
+                speed: { min: 40, max: 120 },
+                scale: { start: 1, end: 0 },
+                lifespan: 300,
+                emitting: false
+            });
+
+            bulletTrailParticles = this.add.particles(0, 0, 'pixel', {
+                speed: 10,
+                scale: { start: 0.6, end: 0 },
+                alpha: { start: 0.4, end: 0 },
+                lifespan: 300,
+                blendMode: 'ADD',
+                emitting: false
+            });
+
+            categories.forEach((cat) => {
+                let x, y, validPos = false;
+                while (!validPos) {
+                    x = Phaser.Math.Between(180, window.innerWidth - 180);
+                    y = Phaser.Math.Between(180, window.innerHeight - 180);
+                    let distToPlayer = Phaser.Math.Distance.Between(x, y, player.x, player.y);
+                    let tooClose = zones.some(z => Phaser.Math.Distance.Between(x, y, z.visual.x, z.visual.y) < MIN_DISTANCE);
+                    if (distToPlayer > MIN_DISTANCE && !tooClose) validPos = true;
+                }
+                let visual = this.add.circle(x, y, ZONE_RADIUS, 0x00ff00, 0.1).setStrokeStyle(2, 0x00ff00);
+                let label = this.add.text(x, y - 125, cat.id, { fontSize: '20px', color: '#0f0', fontFamily: 'Space Mono' }).setOrigin(0.5);
+                let percentText = this.add.text(x, y, '0%', { fontSize: '22px', color: '#0f0', fontFamily: 'Space Mono' }).setOrigin(0.5).setVisible(false);
+                zones.push({ visual, label, percentText, data: cat });
+            });
+
+            enemies = this.physics.add.group();
+            bullets = this.physics.add.group();
+            keys = this.input.keyboard.addKeys('W,A,S,D');
+
+            this.input.keyboard.on('keydown', (e) => {
+                if (!gameActive) return; // Prevents cheat tracking while typing in form
+                
+                const now = scene.time.now;
+                const key = e.key.toUpperCase(); // This defines the "key" variable
+                
+                // Resets the cheat buffer if you take too long
+                if (now - lastKeyTime > CHEAT_WINDOW) cheatBuffer = "";
+                
+                cheatBuffer += key;
+                lastKeyTime = now;
+                
+                CHEATS.forEach(code => {
+                    if (cheatBuffer.endsWith(code)) {
+                        applyPurgeCheat(scene);
+                        cheatBuffer = "";
+                    }
+                });
+            });
+
+            document.getElementById('start-btn').onclick = () => {
+                document.getElementById('start-screen').style.display = 'none';
+                gameActive = true;
+                updateSpawnRate(scene);
+            };
+
+            document.getElementById('resume-btn').onclick = () => {
+                document.getElementById('portfolio-ui').style.display = 'none';
+                gameActive = true;
+                canTriggerUI = true;
+                
+                scene.input.keyboard.enabled = true;
+                // NEW: Re-capture WASD so they don't scroll the webpage during gameplay
+                scene.input.keyboard.addCapture('W,A,S,D'); 
+                
+                scene.physics.resume();
+                updateSpawnRate(scene);
+            };
+
+            this.physics.add.overlap(bullets, enemies, (b, e) => {
+                handleEnemyDeath(e, scene);
+                b.destroy();
+            });
+
+            this.physics.add.overlap(player, enemies, handlePlayerHit, null, this);
+        }
+
+        function typewriteDOM(root, duration) {
+            const textNodes = [];
+            const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null, false);
+            let node;
+            while(node = walker.nextNode()) {
+                if (node.nodeValue.trim().length > 0) {
+                    textNodes.push({ node: node, original: node.nodeValue });
+                    node.nodeValue = ""; 
+                }
+            }
+            const totalChars = textNodes.reduce((acc, n) => acc + n.original.length, 0);
+            const charDelay = duration / (totalChars || 1);
+            let nodeIndex = 0, charIndex = 0;
+            function typeLoop() {
+                if (nodeIndex >= textNodes.length) return;
+                const current = textNodes[nodeIndex];
+                current.node.nodeValue += current.original.charAt(charIndex);
+                charIndex++;
+                if (charIndex < current.original.length) setTimeout(typeLoop, charDelay);
+                else { nodeIndex++; charIndex = 0; setTimeout(typeLoop, charDelay); }
+            }
+            typeLoop();
+        }
+
+        function runLoadingSequence(scene) {
+            let prog = 0;
+            const bar = document.getElementById('progress-bar');
+            const log = document.getElementById('loading-log');
+            const phrases = ["> Bypassing Kernel...", "> Spoofing IP...", "> Exploit Payload Sent...", "> Accessing Mayank_DB...", "> Sector Uplink Active."];
+            let interval = setInterval(() => {
+                prog += Math.random() * 5;
+                if (prog >= 100) {
+                    prog = 100;
+                    clearInterval(interval);
+                    setTimeout(() => {
+                        document.getElementById('loading-screen').style.display = 'none';
+                        const terminalText = document.querySelector('#start-screen .terminal-text');
+                        typewriteDOM(terminalText, 1000);
+                        document.getElementById('start-screen').style.display = 'flex';
+                    }, 500);
+                }
+                bar.style.width = prog + "%";
+                if (Math.random() > 0.85) {
+                    log.innerHTML += phrases[Math.floor(Math.random()*phrases.length)] + "<br>";
+                    log.scrollTop = log.scrollHeight;
+                } 
+            }, 80);
+        }
+
+        function handleEnemyDeath(enemy, scene) {
+            if (!enemy || !enemy.active) return;
+            enemyParticles.emitParticleAt(enemy.x, enemy.y, 6);
+            enemy.destroy();
+            kills++;
+            if (kills % 20 === 0) {
+                health++;
+                document.getElementById('lives-val').innerText = health;
+                announce("LIFE REPLENISHED!", "#0f0");
+            }
+            const bestVal = parseInt(document.getElementById('best-val').innerText);
+            if (kills > bestVal) {
+                document.getElementById('best-val').innerText = kills;
+                localStorage.setItem('survivor_high_score', kills);
+            }
+            document.getElementById('kills-val').innerText = kills;
+            if (kills >= 10 && upgradeLevel < 1) {
+                upgradeLevel = 1; fireRate = 300;
+                announce("RAPID FIRE", "#0f0");
+                updateSpawnRate(scene);
+            }
+            if (kills >= 20 && upgradeLevel < 2) {
+                upgradeLevel = 2;
+                announce("TRIPLE SHOT", "#0f0");
+                updateSpawnRate(scene);
+            }
+        }
+
+        function applyPurgeCheat(scene) {
+            if (!gameActive) return;
+            announce("Cheat Activated!", "#00ffff");
+            const currentEnemies = [...enemies.getChildren()];
+            currentEnemies.forEach(e => handleEnemyDeath(e, scene));
+            scene.cameras.main.flash(400, 255, 255, 255);
+        }
+
+        function updateSpawnRate(scene) {
+            if (spawnEvent) spawnEvent.remove();
+            spawnEvent = scene.time.addEvent({
+                delay: upgradeLevel > 0 ? 800 : 1200,
+                callback: spawnEnemy,
+                callbackScope: scene,
+                loop: true
+            });
+        }
+
+        function announce(text, color) {
+            const area = document.getElementById('announcement-area');
+            area.style.display = 'block';
+            area.style.color = color;
+            area.innerText = text;
+            game.scene.scenes[0].time.delayedCall(2500, () => {
+                area.style.display = 'none';
+            });
+        }
+
+        function showPortfolio(cat, scene) {
+            gameActive = false;
+            canTriggerUI = false;
+            cat.hasExited = false;
+            
+            player.body.setVelocity(0, 0);
+            
+            // NEW: Clear all key captures so the browser/form can see WASD
+            scene.input.keyboard.clearCaptures();
+            scene.input.keyboard.enabled = false;
+            
+            scene.physics.pause();
+            document.getElementById('sector-header').innerText = cat.header;
+            document.getElementById('ui-content').innerHTML = cat.content;
+            document.getElementById('portfolio-ui').style.display = 'flex';
+        }
+
+        function spawnEnemy() {
+            if (!gameActive) return;
+            let x = Math.random() > 0.5 ? -20 : window.innerWidth + 20;
+            let y = Math.random() * window.innerHeight;
+            let enemy = game.scene.scenes[0].add.rectangle(x, y, 24, 24, 0xff0000);
+            game.scene.scenes[0].physics.add.existing(enemy);
+            enemies.add(enemy);
+        }
+
+        function triggerEndlessHorde(scene) {
+            if (!gameActive) return;
+            announce("ENEMIES INCOMING!!", "#f00");
+            const numEnemies = 60;
+            for(let i=0; i<numEnemies; i++) {
+                const a = (Math.PI*2/numEnemies)*i;
+                let en = scene.add.rectangle(player.x+Math.cos(a)*600, player.y+Math.sin(a)*600, 24, 24, 0xff0000);
+                scene.physics.add.existing(en);
+                en.isHorde = true;
+                enemies.add(en);
+            }
+            scene.time.delayedCall(Phaser.Math.Between(20000, 25000), triggerEndlessHorde, [scene], scene);
+        }
+
+        function handlePlayerHit(p, e) {
+            if (isInvulnerable || !gameActive) return;
+            health--;
+            e.destroy();
+            game.scene.scenes[0].cameras.main.shake(200, 0.01);
+            document.getElementById('damage-flash').style.display = 'block';
+            game.scene.scenes[0].time.delayedCall(100, () => document.getElementById('damage-flash').style.display = 'none');
+            if (health <= 0) {
+                gameActive = false;
+                document.getElementById('recovery-val').innerText = accessedCount * 20;
+                document.getElementById('death-ui').style.display = 'flex';
+            } else {
+                isInvulnerable = true;
+                const f = game.scene.scenes[0].time.addEvent({
+                    delay: 100,
+                    callback: () => player.visible = !player.visible,
+                    loop: true
+                });
+                game.scene.scenes[0].time.delayedCall(1000, () => {
+                    f.remove(); player.visible = true; isInvulnerable = false;
+                });
+            }
+        }
+
+        function update(time, delta) {
+            if (!gameActive) return;
+            player.body.setVelocity(0);
+            if (keys.W.isDown) player.body.setVelocityY(-380);
+            if (keys.S.isDown) player.body.setVelocityY(380);
+            if (keys.A.isDown) player.body.setVelocityX(-380);
+            if (keys.D.isDown) player.body.setVelocityX(380);
+            player.rotation = Phaser.Math.Angle.Between(player.x, player.y, this.input.x, this.input.y) + Math.PI/2;
+            if (time > lastFired) {
+                const angle = player.rotation - Math.PI/2;
+                const shoot = (a) => {
+                    let b = this.add.rectangle(player.x, player.y, 10, 10, 0x00ff00);
+                    this.physics.add.existing(b);
+                    bullets.add(b);
+                    b.body.setVelocity(Math.cos(a)*900, Math.sin(a)*900);
+                };
+                if (upgradeLevel >= 2) [angle-0.2, angle, angle+0.2].forEach(shoot);
+                else shoot(angle);
+                lastFired = time + fireRate;
+            }
+            bullets.getChildren().forEach(b => {
+                if (b.x<-50||b.x>window.innerWidth+50||b.y<-50||b.y>window.innerHeight+50) b.destroy();
+                else bulletTrailParticles.emitParticleAt(b.x, b.y, 1);
+            });
+            enemies.getChildren().forEach(e => this.physics.moveToObject(e, player, e.isHorde ? HORDE_SPEED : ENEMY_SPEED));
+            const rate = 200 * (delta / 1000);
+            zones.forEach((z) => {
+                let inside = Phaser.Math.Distance.Between(player.x, player.y, z.visual.x, z.visual.y) < ZONE_RADIUS;
+                if (z.data.completed) {
+                    z.visual.setStrokeStyle(2, 0xff0000).setFillStyle(0xff0000, 0.2);
+                    if (inside && z.data.hasExited && canTriggerUI) showPortfolio(z.data, this);
+                    else if (!inside) z.data.hasExited = true;
+                } else if (inside && canTriggerUI) {
+                    z.percentText.setVisible(true).setText(`${Math.floor((z.data.progress/TARGET_VAL)*100)}%`);
+                    z.visual.setFillStyle(0xff0000, 0.4);
+                    if (!z.data.hordeSpawned) {
+                        z.data.hordeSpawned = true;
+                        announce("ENEMIES INCOMING!!", "#f00");
+                        this.time.delayedCall(1000, () => {
+                            for(let i=0; i<AMBUSH_COUNT; i++) {
+                                const a = (Math.PI*2/AMBUSH_COUNT)*i;
+                                let en = this.add.rectangle(player.x+Math.cos(a)*500, player.y+Math.sin(a)*500, 24, 24, 0xff0000);
+                                this.physics.add.existing(en);
+                                en.isHorde = true;
+                                enemies.add(en);
+                            }
+                        });
+                    }
+                    z.data.progress = Math.min(TARGET_VAL, z.data.progress + rate);
+                    if (z.data.progress >= TARGET_VAL) {
+                        z.data.completed = true;
+                        z.percentText.setText("100%");
+                        accessedCount++;
+                        showPortfolio(z.data, this);
+                    }
+                } else {
+                    z.data.hasExited = true;
+                    z.visual.setFillStyle(0x00ff00, 0.1);
+                    if (!z.data.completed && z.data.progress > 0) {
+                        z.data.progress = Math.max(0, z.data.progress - (rate * 0.2));
+                        z.percentText.setText(`${Math.floor((z.data.progress/TARGET_VAL)*100)}%`);
+                    }
+                }
+            });
+            document.getElementById('acc-val').innerText = `${accessedCount}/5`;
+            document.getElementById('lives-val').innerText = health;
+            if (accessedCount >= 5 && !endlessModeStarted) {
+                endlessModeStarted = true;
+                announce("ALL SECTORS DECRYPTED. SURVIVE.", "#0f0");
+                this.time.delayedCall(Phaser.Math.Between(20000, 25000), triggerEndlessHorde, [this], this);
+            }
+        }
+
+        async function handleFormSubmit(event) {
+            event.preventDefault();
+            const form = event.target, status = document.getElementById('fs-status'), btn = document.getElementById('fs-submit-btn');
+            btn.disabled = true; btn.innerText = "SENDING..."; status.innerText = "";
+            try {
+                const response = await fetch("https://submit-form.com/liAfEwtpe", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json", Accept: "application/json" },
+                    body: JSON.stringify({ name: form.name.value, email: form.email.value, message: form.message.value }),
+                });
+                if (response.ok) { status.innerText = "TRANSMISSION SENT"; form.reset(); } 
+                else { status.innerText = "ERROR: UPLINK FAILED"; }
+            } catch (error) { status.innerText = "ERROR: CONNECTION LOST"; } 
+            finally { btn.disabled = false; btn.innerText = "SEND"; }
+        }
+    </script>
+</body>
+</html>
